@@ -354,7 +354,8 @@ function prepare(draft, origin) {
     summary.changed=map(summary.changed,(r)=>({before:old_by_id[r.before.id],after:new_by_id[r.after.id]}));
     if(!has(['rules','members','metadata','unchanged'],kind)) reject('draft','无法判定改动类型');
     if(draft.scope=='members' && kind=='rules' || draft.scope=='rules' && length(summary.member_changes || [])) reject('draft','拒绝规则与成员混合变化');
-    let impact={restart_required:enabled()&&kind=='rules',message:kind=='rules' ? '应用规则会重启核心；失败会自动回退，可能再重启一次。预计约10秒短暂中断；这是估计，非本次实测。最多等待60秒门控OPEN。' : '仅成员或元数据应用，不重启核心、不清连接、不重建共享FakeDNS。已有连接可能沿旧组，新连接按新组。'};
+    let is_enabled=enabled();
+    let impact={enabled:is_enabled,restart_required:is_enabled&&kind=='rules',message:!is_enabled?'LaneKeep 尚未启用，本次仅保存设置。':kind=='rules' ? '应用规则会重启核心；失败会自动回退，可能再重启一次。预计约10秒短暂中断；这是估计，非本次实测。最多等待60秒门控OPEN。' : '仅成员或元数据应用，不重启核心、不清连接、不重建共享FakeDNS。已有连接可能沿旧组，新连接按新组。'};
     impact.entry_warnings=dedicated.warnings(previous_rules,data.rules);
     impact.settings_warnings=settings.warnings(summary);
     if(previous_unassigned!=data.unassigned){let moving=unassigned_hosts(hosts,data.members);
@@ -555,6 +556,7 @@ function apply(args) {
     if(time()-meta.created_at>1200) reject('draft_id','草稿超过20分钟，请重新校验');
     let expected=meta.kind=='restore'?'restore':meta.kind=='rules'?'rules':meta.kind=='unchanged'?'unchanged':'members';
     if(args.confirm!=expected) reject('confirm','尚未确认本次实际影响');
+    if(meta.kind=='rules' && meta.impact?.enabled!==enabled()) reject('revision','启用状态已变化，请重新检查改动。');
     ensure_no_active();
     if(fingerprint('/etc/config/lanekeep')!=meta.base_uci || fingerprint('/etc/config/dhcp')!=meta.base_dhcp || nodes_revision()!=meta.base_nodes) reject('revision','校验后配置发生变化，请重新校验');
     if(fingerprint(ENGINE+'/lanekeep-gen.uc')!=GENERATOR_SHA) reject('generator','生成器版本发生变化');
@@ -615,6 +617,7 @@ function execute(id) {
         if(meta.kind=='restore') return execute_restore(id,dir,meta,state);
         let command=ENGINE+'/lanekeep-apply --draft-dir '+q(dir)+' --expected-uci-sha '+meta.base_uci+' --expected-dhcp-sha '+meta.base_dhcp+' --expected-nodes-sha '+meta.base_nodes;
         if(meta.kind!='rules') command+=' --members-only';
+        else command+=meta.impact.enabled?' --expect-enabled':' --expect-disabled';
         system(command+' >'+q(dir+'/apply-private.log')+' 2>&1; rc=$?; printf "%s\\n" "$rc" >'+q(dir+'/exit-code'));
         let raw=trim(fs.readfile(dir+'/exit-code') || '');
         let code=match(raw,/^[0-9]{1,3}$/) ? int(raw) : -1;
@@ -828,7 +831,8 @@ function node_validate(args) {
     summary.node_changes=[];for(let n in store.nodes){let old=filter(prev.nodes,x=>x.id==n.id)[0];if(!old || !equal(old,n))push(summary.node_changes,{id:n.id,name:nodes.display_name(n.name),action:old?'修改':'新增',protocol:n.protocol,server:n.server,port:n.port});}for(let n in prev.nodes)if(!length(filter(store.nodes,x=>x.id==n.id)))push(summary.node_changes,{id:n.id,name:nodes.display_name(n.name),action:'删除',protocol:n.protocol,server:n.server,port:n.port});
     summary.affected_chains=nodes.chain_impact(prev,store);summary.udp_invalidated=udp_invalidated;
     if(prev.default_node!=store.default_node)summary.default_node_change={before_name:summary.default_before,after_name:summary.default_after};
-    let impact={restart_required:enabled()&&kind=='rules',message:!enabled()?'LaneKeep 尚未启用；本次仅保存设置，不接管网络。':kind=='rules'?'此次节点改动将重启核心，预计约10秒短暂中断（非实测保证）；最多等待60秒门控OPEN，失败自动退回，可能再重启一次。':'未使用节点或显示信息变更，不重启核心。',old_exit:last_test(prev.default_node)?.ip || '未知',new_exit:last_test(store.default_node)?.ip || '未知'};
+    let is_enabled=enabled();
+    let impact={enabled:is_enabled,restart_required:is_enabled&&kind=='rules',message:!is_enabled?'LaneKeep 尚未启用；本次仅保存设置，不接管网络。':kind=='rules'?'此次节点改动将重启核心，预计约10秒短暂中断（非实测保证）；最多等待60秒门控OPEN，失败自动退回，可能再重启一次。':'未使用节点或显示信息变更，不重启核心。',old_exit:last_test(prev.default_node)?.ip || '未知',new_exit:last_test(store.default_node)?.ip || '未知'};
     if(nodes_revision()!=revision || fingerprint('/etc/config/lanekeep')!=before || fingerprint('/etc/config/dhcp')!=dhcp)reject('revision','校验期间配置改变，请刷新');
     let meta={id:id,kind:kind,scope:'nodes',base_uci:before,base_dhcp:dhcp,base_nodes:revision,summary:summary,impact:impact,origin:'node:'+d.operation,created_at:time()};
     if(caps.revision()!=bindings.caps_revision)reject_import('revision_changed','capabilities','校验期间能力表改变，请重新校验');

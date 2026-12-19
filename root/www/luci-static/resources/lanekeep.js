@@ -239,9 +239,17 @@ function applyValidated(validated, onSuccess) {
 }
 function confirmValidated(result, onSuccess, context) {
  if (!result.ok || !result.draft_id || ['rules','members','metadata','unchanged','restore'].indexOf(result.change_kind) < 0) { showFailure(lk.text("校验失败，未生成可应用草稿。")); return; }
- if (!result.impact || typeof result.impact.restart_required !== 'boolean' || (result.change_kind !== 'restore' && result.impact.restart_required !== (result.change_kind === 'rules'))) { showFailure(lk.text("改动类型与影响说明不一致，未发送应用。")); return; }
+ var impact = result.impact, rules = result.change_kind === 'rules';
+ // A disabled instance saves rules without starting the core. Require the
+ // lifecycle snapshot from this validation, not the state at page load.
+ if (!impact || typeof impact.restart_required !== 'boolean' ||
+     (rules && typeof impact.enabled !== 'boolean') ||
+     (result.change_kind !== 'restore' && impact.restart_required !== (rules && impact.enabled))) {
+  showFailure(lk.text("改动类型与影响说明不一致，未发送应用。")); return;
+ }
  if (result.change_kind === 'unchanged') { showFailure(lk.text("草稿与当前配置相同，无需应用。")); return; }
- var restart = result.impact && result.impact.restart_required;
+ var restart = impact.restart_required;
+ var saveOnly = result.change_kind !== 'restore' && impact.enabled === false;
  var contextParts=document.body.dataset.page==='admin-services-lanekeep-nodes'&&typeof context==='string'?context.split(/｜| \| /):null;
  var content=contextParts&&contextParts.length>1?contextParts.map(function(line,i){return E(i?'small':'p',{},line);}):[message(context || lk.text("确认以下实际改动："))];
  if (result.restore && result.restore.whole_state) {
@@ -254,9 +262,18 @@ function confirmValidated(result, onSuccess, context) {
  content.push(summaryNodes(result.summary));
  (result.impact.entry_warnings || []).forEach(function(w){content.push(notice(w,true));});
   (result.impact.settings_warnings || []).forEach(function(w){content.push(notice(w,true));});
- content.push(notice(restart ? lk.text("本次将重启核心，全家网络预计中断约10秒（估计值，实际待测）。应用最多等待60秒门控 OPEN；失败自动退回可能再重启一次并等待最多60秒。若原节点也不通，代理流量仍会保持阻断。") : lk.text("本次不重启核心。未使用节点或备注变动只更新保存的信息；分组变动只影响新连接。"), restart));
+ if (saveOnly) content.push(notice(lk.language === 'en' ? 'LaneKeep is disabled. This only saves settings. It will not start the core or intercept traffic.' : 'LaneKeep 尚未启用。本次仅保存设置，不启动核心，也不接管流量。'));
+ else content.push(notice(restart ? lk.text("本次将重启核心，全家网络预计中断约10秒（估计值，实际待测）。应用最多等待60秒门控 OPEN；失败自动退回可能再重启一次并等待最多60秒。若原节点也不通，代理流量仍会保持阻断。") : lk.text("本次不重启核心。未使用节点或备注变动只更新保存的信息；分组变动只影响新连接。"), restart));
  if (result.change_kind === 'restore') content.push(notice(lk.text("一次确认后按顺序处理：先恢复有差异的分组，再恢复规则和节点（含默认节点选择）。生成配置没有变化时跳过核心重启；结果会说明每一步是否完成。")));
-  var applyButton=button(result.change_kind === 'restore' ? (restart ? lk.text("确认恢复并重启核心") : lk.text("确认恢复")) : restart ? lk.text("确认重启核心并应用") : lk.text("确认应用"), function() { if(result.trial_required&&result.trial_ack!==true)return;ui.hideModal();applyValidated(result,onSuccess); },true);
+ var applyLabel = result.change_kind === 'restore'
+  ? (restart ? lk.text("确认恢复并重启核心") : lk.text("确认恢复"))
+  : saveOnly ? (lk.language === 'en' ? 'Confirm save' : '确认保存')
+  : restart ? lk.text("确认重启核心并应用") : lk.text("确认应用");
+ var applyButton=button(applyLabel, function() {
+  if(result.trial_required && result.trial_ack!==true) return;
+  ui.hideModal();
+  applyValidated(result,onSuccess);
+ },true);
   if(result.trial_required){result.trial_ack=false;applyButton.disabled=true;content.push(notice(lk.text("未验证试用：节点和链的真实连通、出口及故障阻断需由你验收。"),true));content.push(E('label',{},[E('input',{type:'checkbox',change:function(){result.trial_ack=this.checked;applyButton.disabled=!this.checked;}}),lk.text(" 我确认使用未验证试用功能")]));}
   content.push(E('div', {'class':'right'}, [button(lk.text("取消"), ui.hideModal),applyButton]));
  foundation.modal(ui,lk.text("校验通过，请确认影响"), content);

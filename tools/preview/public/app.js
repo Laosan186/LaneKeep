@@ -6,7 +6,7 @@ window.E=function(tag,attrs,children){
  if(Array.isArray(tag)){const f=document.createDocumentFragment();tag.forEach(x=>f.append(x));return f;}
  if(attrs==null||typeof attrs!=='object'||Array.isArray(attrs)||attrs instanceof Node){children=attrs;attrs={};}
  const el=document.createElement(tag);
- Object.entries(attrs).forEach(([k,v])=>{if(v==null||v===false)return;if(typeof v==='function')el.addEventListener(k,v);else el.setAttribute(k,v===true?'':String(v));});
+ Object.entries(attrs).forEach(([k,v])=>{if(v==null||(v===false&&k!=='disabled'))return;if(typeof v==='function')el.addEventListener(k,v);else el.setAttribute(k,v===true?'':String(v));});
  function append(v){if(v==null)return;if(Array.isArray(v))v.forEach(append);else el.appendChild(v instanceof Node?v:document.createTextNode(String(v)));}append(children);return el;
 };
 const params=new URLSearchParams(location.search); document.documentElement.lang=params.get('lang')==='en'?'en':'zh-CN'; const pages={status:'状态',devices:'设备分组',rules:'规则',nodes:'节点',details:'详细数据',versions:'版本'};

@@ -9,7 +9,7 @@ export PATH
 umask 077
 
 fail() { printf 'LANEKEEP_APPLY_ERROR:%s\n' "$1" >&2; exit 1; }
-draft=; simulate=0; members_only=0; expected_uci=; expected_dhcp=; expected_nodes=
+draft=; expected_enabled=; simulate=0; members_only=0; expected_uci=; expected_dhcp=; expected_nodes=
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --draft-dir) [ "$#" -ge 2 ] || fail arguments; draft=$2; shift 2 ;;
@@ -21,6 +21,8 @@ while [ "$#" -gt 0 ]; do
             shift 2 ;;
         --simulate-wait-failure) simulate=1; shift ;;
         --members-only) members_only=1; shift ;;
+        --expect-enabled) expected_enabled=1; shift ;;
+        --expect-disabled) expected_enabled=0; shift ;;
         *) fail arguments ;;
     esac
 done
@@ -39,6 +41,11 @@ done
 [ ! -L /var/lock/lanekeep-apply.lock ] || fail linked_lock
 exec 9>/var/lock/lanekeep-apply.lock
 flock -n 9 || fail busy
+# Lifecycle transitions take this same lock. A save-only draft must never
+# become a live restart between the confirmation and worker execution.
+if [ -n "$expected_enabled" ]; then
+    [ "$(uci -q get lanekeep_runtime.main.enabled)" = "$expected_enabled" ] || fail stale_lifecycle_draft
+fi
 # Optional panel optimistic concurrency guard, checked while holding the existing lock.
 # Existing CLI callers without these flags keep the step-3 behavior unchanged.
 if [ -n "$expected_uci" ]; then
