@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4 — 2026-12-19
+
+Fixed
+
+- A disabled instance now accepts a validated default node without starting the core. The confirmation describes a save. Active rule changes still require restart confirmation. If the activation state changes after review, the old rule draft is rejected.
+- The Nodes page now enables the action once a default exists. LuCI no longer writes a false-valued disabled attribute. The confirmation can be retried if activation fails.
+
+感谢 Issue #1 的反馈和复现步骤。停用时可以保存默认节点，保存后可以单独确认启用。见 [v1.0.4 浏览器验收记录](docs/audit/v1.0.4/acceptance.md)。
+
 ## 1.0.3 — 2026-11-28
 
 Fixed
