@@ -151,7 +151,7 @@ function confirmVerification(result){
  foundation.modal(ui,lk.text("由你确认验证结果"),[message(lk.text("本次成功连接测试已完成。只把本次测试涉及的协议组合或具体链记录为 verified；这不代表全部服务端、防泄露或故障场景通过。")),message(lk.text("确认有效期为20分钟；节点、配置、能力版本或登录会话变化后须重新测试。")),E('label',{},[E('input',{type:'checkbox',change:function(){checked=this.checked;go.disabled=!checked;}}),lk.text(" 我已核对真实节点的测试结果，确认验证通过")]),E('div',{'class':'right'},[button(lk.text("暂不确认"),ui.hideModal),go])]);
 }
 function showFailure(value) {
- foundation.modal(ui,lk.text("操作未完成"), [message(value), E('div', {'class':'right'}, [button(lk.text("关闭"), ui.hideModal)])]);
+ foundation.modal(ui,lk.language === 'en' ? 'Action not completed' : lk.text("操作未完成"), [message(value), E('div', {'class':'right'}, [button(lk.text("关闭"), ui.hideModal)])]);
 }
 function ruleText(r) {
  if (!r) return lk.text("规则");
@@ -229,7 +229,9 @@ function applyValidated(validated, onSuccess) {
  foundation.modal(ui,lk.text("正在应用"), [message(lk.text("正在执行已确认的应用。网络可能暂时不可用；结果未知时只查询原任务。"))]);
  return methods.apply(validated.draft_id, validated.change_kind === 'restore' ? 'restore' : validated.change_kind === 'rules' ? 'rules' : validated.change_kind === 'unchanged' ? 'unchanged' : 'members', validated.trial_ack===true).then(function(reply) {
   if (reply && reply.not_started === true && reply.uncertain !== true) {
-   active = false; pending(null); showFailure(reply.message || lk.text("应用未开始，请重新校验草稿。")); return;
+   active = false; pending(null); var reason = reply.message;
+   if (lk.language === 'en' && reason === '启用状态已变化，请重新检查改动。') reason = 'The activation state changed. Review your changes again.';
+   showFailure(reason || lk.text("应用未开始，请重新校验草稿。")); return;
   }
   // A bridge error can occur after queue acceptance. Only an explicit not_started
   // acknowledgement clears the pending marker; all ambiguous replies read back
@@ -268,7 +270,7 @@ function confirmValidated(result, onSuccess, context) {
  var applyLabel = result.change_kind === 'restore'
   ? (restart ? lk.text("确认恢复并重启核心") : lk.text("确认恢复"))
   : saveOnly ? (lk.language === 'en' ? 'Confirm save' : '确认保存')
-  : restart ? lk.text("确认重启核心并应用") : lk.text("确认应用");
+  : restart ? (lk.language === 'en' ? 'Apply and restart' : lk.text("确认重启核心并应用")) : lk.text("确认应用");
  var applyButton=button(applyLabel, function() {
   if(result.trial_required && result.trial_ack!==true) return;
   ui.hideModal();

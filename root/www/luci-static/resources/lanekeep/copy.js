@@ -751,12 +751,12 @@ var entries={
   "After the check you confirm once more before it takes effect."
  ],
  "F-ffc1896e92": [
-  "这个节点没有测通。仍可以继续，但如果切换后断线保护仍是触发状态，会自动换回原节点。",
-  "This node didn’t pass the test. You can still continue; if the kill switch is still triggered after switching, LaneKeep switches back automatically."
+  "本次节点测试未通过。两次测试至少间隔 10 秒。建议先取消并重新测试，或确认风险后继续。",
+  "The node test did not pass. Allow at least 10 seconds between tests. Cancel and retry, or continue at your own risk."
  ],
  "F-e05b787c8f": [
-  "应用时代理核心会重启，网络会中断约 10 秒。如果 60 秒内断线保护没有恢复待命，会自动换回原节点。",
-  "Applying restarts the proxy core and drops connections for about 10 seconds. If the kill switch is not back to standby within 60 seconds, LaneKeep switches back to the previous node."
+  "停用时只保存默认节点。已启用时，切换会重启代理核心，网络预计中断约 10 秒。如果 60 秒内断线保护没有恢复待命，会自动换回原节点。",
+  "When disabled, LaneKeep only saves the default node. When enabled, switching restarts the proxy core and interrupts connections for about 10 seconds. If the kill switch is not back on standby within 60 seconds, LaneKeep switches back to the previous node."
  ],
  "F-4e4e01650a": [
   "取消",
